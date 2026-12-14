@@ -12,7 +12,8 @@ O João não digita o código, mas é dono dele. Ele define spec e critérios de
 2. Escreva primeiro os testes que falham (skill `tdd`), com Testcontainers e os fixtures reais de `src/test/resources/fixtures/`.
 3. Implemente o mínimo para passar. Sem refatoração fora do escopo.
 4. Explique o diff em até 5 linhas (o que mudou, por quê, o que pode quebrar) e liste o que o João deve conferir.
-5. Decisão relevante vira ADR curto em `docs/adr/`. Commit em português (Conventional Commits), seguindo a skill `git-portfolio-flow` quando existir.
+5. Atualize `docs/ENTENDENDO.md`: mapa do código, glossário, 2 a 3 perguntas de entrevista com resposta curta e o registro da tarefa. Escreva para um iniciante, sem jargão solto. Se o João pedir, explique qualquer trecho passo a passo.
+6. Decisão relevante vira ADR curto em `docs/adr/`. Commit em português (Conventional Commits), seguindo a skill `git-portfolio-flow` quando existir.
 
 ## Regras duras
 1. Todo schema vai em migração Flyway versionada. Proibido `ddl-auto` diferente de `validate`.
