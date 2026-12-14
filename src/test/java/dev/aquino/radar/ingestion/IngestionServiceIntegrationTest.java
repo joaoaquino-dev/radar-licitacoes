@@ -90,11 +90,15 @@ class IngestionServiceIntegrationTest {
 	}
 
 	private IngestionService createService(Function<PncpQuery, ProcurementPage> handler) {
+		return createService(List.of(6), handler);
+	}
+
+	private IngestionService createService(List<Integer> modalities, Function<PncpQuery, ProcurementPage> handler) {
 		PncpClient fakeClient = handler::apply;
 		PncpProperties pncpProperties = new PncpProperties(
 				"http://unused", Duration.ofSeconds(1), Duration.ofSeconds(1), 1, Duration.ZERO, Duration.ZERO, 10
 		);
-		IngestionProperties ingestionProperties = new IngestionProperties(false, "0 0 */6 * * *", 60, List.of(6));
+		IngestionProperties ingestionProperties = new IngestionProperties(false, "0 0 */6 * * *", 60, modalities);
 		return new IngestionService(
 				fakeClient,
 				procurementRepository,
@@ -224,5 +228,68 @@ class IngestionServiceIntegrationTest {
 		IngestionCheckpoint checkpoint = checkpointRepository.findById(6).orElseThrow();
 		assertThat(checkpoint.getLastPage()).isZero();
 		assertThat(checkpoint.getCompletedUntil()).isEqualTo(LocalDate.of(2026, 12, 14));
+	}
+
+	@Test
+	void syncAllContinuesRemainingModalitiesWhenOneModalityFails() {
+		PncpProcurementDto base = fixtureItems.getFirst();
+		PncpProcurementDto modality8Item = new PncpProcurementDto(
+				"00000000000191-1-000008/2026",
+				8,
+				base.objectDescription(),
+				base.agencyCnpj(),
+				base.agencyName(),
+				base.stateCode(),
+				base.municipality(),
+				base.statusId(),
+				base.estimatedTotalValue(),
+				base.publishedAt(),
+				base.proposalOpeningAt(),
+				base.proposalClosingAt(),
+				base.updatedAt(),
+				base.rawPayload()
+		);
+		PncpProcurementDto modality4Item = new PncpProcurementDto(
+				"00000000000191-1-000004/2026",
+				4,
+				base.objectDescription(),
+				base.agencyCnpj(),
+				base.agencyName(),
+				base.stateCode(),
+				base.municipality(),
+				base.statusId(),
+				base.estimatedTotalValue(),
+				base.publishedAt(),
+				base.proposalOpeningAt(),
+				base.proposalClosingAt(),
+				base.updatedAt(),
+				base.rawPayload()
+		);
+		List<Integer> attemptedModalities = new ArrayList<>();
+
+		IngestionService service = createService(List.of(6, 8, 4), query -> {
+			attemptedModalities.add(query.modalityId());
+			if (query.modalityId() == 6) {
+				throw new PncpClientException("Erro simulado na modalidade 6");
+			}
+			if (query.modalityId() == 8) {
+				return new ProcurementPage(List.of(modality8Item), 1, 1, 1, 0, false);
+			}
+			return new ProcurementPage(List.of(modality4Item), 1, 1, 1, 0, false);
+		});
+
+		service.syncAll();
+
+		assertThat(attemptedModalities).containsExactly(6, 8, 4);
+		assertThat(procurementRepository.count()).isEqualTo(2);
+		assertThat(checkpointRepository.findById(6)).isEmpty();
+		assertThat(checkpointRepository.findById(8)).isPresent()
+				.get()
+				.extracting(IngestionCheckpoint::getCompletedUntil)
+				.isEqualTo(LocalDate.of(2026, 12, 14));
+		assertThat(checkpointRepository.findById(4)).isPresent()
+				.get()
+				.extracting(IngestionCheckpoint::getCompletedUntil)
+				.isEqualTo(LocalDate.of(2026, 12, 14));
 	}
 }

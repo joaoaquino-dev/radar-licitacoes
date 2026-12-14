@@ -134,23 +134,45 @@ public class HttpPncpClient implements PncpClient {
 	private PncpProcurementDto toDto(JsonNode node) {
 		JsonNode agency = node.path("orgaoEntidade");
 		JsonNode unit = node.path("unidadeOrgao");
+		LocalDateTime publishedAt = dateTimeOrNull(node, "dataPublicacaoPncp");
+		LocalDateTime updatedAt = resolveUpdatedAt(node, publishedAt);
 
 		return new PncpProcurementDto(
 				textOrNull(node, "numeroControlePNCP"),
 				node.path("modalidadeId").asInt(),
-				textOrNull(node, "objetoCompra"),
+				textOrEmpty(node, "objetoCompra"),
 				textOrNull(agency, "cnpj"),
 				textOrNull(agency, "razaoSocial"),
 				textOrNull(unit, "ufSigla"),
 				textOrNull(unit, "municipioNome"),
 				intOrNull(node, "situacaoCompraId"),
 				decimalOrNull(node, "valorTotalEstimado"),
-				dateTimeOrNull(node, "dataPublicacaoPncp"),
+				publishedAt,
 				dateTimeOrNull(node, "dataAberturaProposta"),
 				dateTimeOrNull(node, "dataEncerramentoProposta"),
-				dateTimeOrNull(node, "dataAtualizacao"),
+				updatedAt,
 				node.toString()
 		);
+	}
+
+	private LocalDateTime resolveUpdatedAt(JsonNode node, LocalDateTime publishedAt) {
+		LocalDateTime updatedAt = dateTimeOrNull(node, "dataAtualizacao");
+		if (updatedAt != null) {
+			return updatedAt;
+		}
+		if (publishedAt != null) {
+			return publishedAt;
+		}
+		LocalDateTime includedAt = dateTimeOrNull(node, "dataInclusao");
+		if (includedAt != null) {
+			return includedAt;
+		}
+		return LocalDateTime.of(1970, 1, 1, 0, 0);
+	}
+
+	private String textOrEmpty(JsonNode parent, String field) {
+		String text = textOrNull(parent, field);
+		return text != null ? text : "";
 	}
 
 	private String textOrNull(JsonNode parent, String field) {

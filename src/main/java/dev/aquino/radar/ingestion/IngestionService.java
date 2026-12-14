@@ -43,7 +43,12 @@ public class IngestionService {
 
 	public void syncAll() {
 		for (int modalityId : ingestionProperties.modalities()) {
-			syncModality(modalityId);
+			try {
+				syncModality(modalityId);
+			} catch (RuntimeException ex) {
+				log.error("Falha na ingestão PNCP para a modalidade {}; seguindo para as próximas modalidades",
+						modalityId, ex);
+			}
 		}
 	}
 

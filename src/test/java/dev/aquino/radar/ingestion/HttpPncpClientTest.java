@@ -3,11 +3,13 @@ package dev.aquino.radar.ingestion;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -173,5 +175,57 @@ class HttpPncpClientTest {
 				.isInstanceOf(PncpClientException.class)
 				.hasMessageContaining("400");
 		assertThat(calls.get()).isEqualTo(1);
+	}
+
+	@Test
+	void appliesSafeFallbacksWhenUpdatedAtIsNullAndObjectDescriptionIsBlank() {
+		String json = """
+				{
+				  "data": [
+				    {
+				      "numeroControlePNCP": "11111111000100-1-000001/2026",
+				      "modalidadeId": 6,
+				      "objetoCompra": "   ",
+				      "dataPublicacaoPncp": "2026-12-01T08:30:00",
+				      "dataInclusao": "2026-11-30T10:00:00",
+				      "dataAtualizacao": null
+				    },
+				    {
+				      "numeroControlePNCP": "11111111000100-1-000002/2026",
+				      "modalidadeId": 6,
+				      "objetoCompra": null,
+				      "dataPublicacaoPncp": null,
+				      "dataInclusao": "2026-11-29T15:45:00",
+				      "dataAtualizacao": null
+				    }
+				  ],
+				  "totalRegistros": 2,
+				  "totalPaginas": 1,
+				  "numeroPagina": 1,
+				  "paginasRestantes": 0,
+				  "empty": false
+				}
+				""";
+		byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+		server.createContext("/contratacoes/publicacao", exchange -> {
+			exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+			exchange.sendResponseHeaders(200, payload.length);
+			try (OutputStream os = exchange.getResponseBody()) {
+				os.write(payload);
+			}
+		});
+
+		HttpPncpClient client = createClient(new ArrayList<>());
+		ProcurementPage page = client.fetchPage(sampleQuery());
+
+		assertThat(page.items()).hasSize(2);
+
+		PncpProcurementDto first = page.items().get(0);
+		assertThat(first.objectDescription()).isEqualTo("");
+		assertThat(first.updatedAt()).isEqualTo(LocalDateTime.of(2026, 12, 1, 8, 30, 0));
+
+		PncpProcurementDto second = page.items().get(1);
+		assertThat(second.objectDescription()).isEqualTo("");
+		assertThat(second.updatedAt()).isEqualTo(LocalDateTime.of(2026, 11, 29, 15, 45, 0));
 	}
 }
