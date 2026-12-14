@@ -22,7 +22,8 @@ O João não digita o código, mas é dono dele. Ele define spec e critérios de
 4. API usa DTOs e `ProblemDetail` (RFC 7807). Nunca expor entidade JPA nem stack trace.
 5. Sem dependência nova sem aprovação do João. Sem secrets em código, docs ou HANDOFF.
 6. Os testes nunca chamam o PNCP de verdade: usam fixtures. A integração fica atrás de uma interface (adaptador).
-7. Sem push, PR, deploy ou migration em ambiente real sem pedido do João.
+7. Código em inglês: classes, métodos, variáveis, tabelas e colunas (ex.: `Procurement`, `IngestionService`, `procurement`). Documentação, commits e comentários em português. Nomes do JSON do PNCP (ex.: `numeroControlePNCP`) só aparecem nos DTOs de entrada e são convertidos ali.
+8. Sem push, PR, deploy ou migration em ambiente real sem pedido do João.
 
 ## Fatos da API do PNCP (verificados em 2026-12-14)
 - Base: `https://pncp.gov.br/api/consulta/v1`, endpoint `/contratacoes/publicacao` (público, sem autenticação). Swagger em `/api/consulta/v3/api-docs`.
